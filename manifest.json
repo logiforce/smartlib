@@ -3,7 +3,7 @@
   "name": "SmartLib",
   "version": "1.0.0",
   "minAppVersion": "1.6.6",
-  "description": "A beautiful personal book library: cards and shelves, reading stats, book notes for quotes and ideas, online cover search and graph links by category.",
+  "description": "Keep a beautiful book library: cards and shelves, reading stats, book notes for quotes and ideas, online cover search and graph links by category.",
   "author": "logiforce",
   "authorUrl": "https://github.com/logiforce",
   "isDesktopOnly": false
