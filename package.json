@@ -1,6 +1,6 @@
 {
   "name": "smartlib",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "SmartLib — a beautiful book library for Obsidian",
   "main": "main.js",
   "private": true,

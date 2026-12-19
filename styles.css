@@ -256,7 +256,7 @@ input.sl-input.sl-input[type="text"]:not(.big) { font-size: var(--font-ui-small)
 .sl-blob.b0 { width: 300px; height: 300px; background: var(--sl-accent); top: -140px; left: -70px; }
 .sl-blob.b1 { width: 260px; height: 260px; background: var(--sl-accent-2); bottom: -170px; left: 38%; animation-delay: -6s; }
 .sl-blob.b2 { width: 220px; height: 220px; background: var(--sl-teal); top: -100px; right: -50px; animation-delay: -11s; }
-.sl-hero-text { position: relative; z-index: 1; }
+.sl-hero-text { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; }
 .sl-eyebrow { font-size: .72em; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
 .sl-hero-title {
   margin: 6px 0 8px;
@@ -265,6 +265,15 @@ input.sl-input.sl-input[type="text"]:not(.big) { font-size: var(--font-ui-small)
   background-size: 250% auto;
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: sl-shimmer 9s ease-in-out infinite alternate;
+}
+.sl-hero-title-edit { cursor: text; overflow-wrap: anywhere; border-radius: 10px; transition: box-shadow .2s; }
+.sl-hero-title-edit:hover { box-shadow: 0 0 0 6px var(--background-modifier-hover); }
+.sl-hero-title-input.sl-hero-title-input {
+  display: block; box-sizing: border-box; width: 100%; max-width: 15em; height: auto;
+  margin: 6px 0 8px; padding: 0 8px; border: none; border-radius: 10px;
+  font-family: var(--sl-serif); font-size: 2.9em; font-weight: 700; line-height: 1.05;
+  color: var(--text-normal); background: var(--background-modifier-hover);
+  box-shadow: 0 0 0 2px var(--sl-accent);
 }
 .sl-hero-sub { color: var(--text-muted); font-size: .95em; margin-bottom: 20px; }
 .sl-add.sl-add { font-size: .98em; padding: 12px 22px; }
@@ -594,7 +603,7 @@ input.sl-input.sl-input[type="text"]:not(.big) { font-size: var(--font-ui-small)
 @container (max-width: 680px) {
   .sl-shelf { display: none; }
   .sl-hero { padding: 26px 22px; }
-  .sl-hero-title { font-size: 2.2em; }
+  .sl-hero-title, .sl-hero-title-input.sl-hero-title-input { font-size: 2.2em; }
   .sl-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 22px 14px; }
 }
 

@@ -1,7 +1,7 @@
 {
   "id": "smartlib",
   "name": "SmartLib",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.6.6",
   "description": "Keep a beautiful book library: cards and shelves, reading stats, book notes for quotes and ideas, online cover search and graph links by category.",
   "author": "logiforce",

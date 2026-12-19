@@ -18,6 +18,7 @@ const DEFAULTS = {
   autoTemplate: true,
   categories: null,
   goal: 12,
+  libraryTitle: "",
   defaultView: "grid",
   hideMeta: true,
   animations: true,
@@ -29,6 +30,7 @@ const DEFAULTS = {
 };
 
 const LIBRARY_NOTE = "---\ncssclasses:\n  - smartlib-library\n---\n```smartlib\nlibrary\n```\n";
+const LIBRARY_BLOCK = /```+[ \t]*smartlib[ \t]*\r?\n\s*library\b/;
 
 /* A rendered ```smartlib``` block that re-renders itself when its data changes. */
 class SmartLibBlock extends MarkdownRenderChild {
@@ -240,10 +242,16 @@ export default class SmartLibPlugin extends Plugin {
   async openLibrary(fromEl, newTab) {
     const path = this.ui.libraryPath();
     let file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) {
+    if (!file) {
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       if (dir) await this.ui.ensureFolder(dir);
       file = await this.app.vault.create(path, LIBRARY_NOTE);
+    } else if (!(file instanceof TFile) || !LIBRARY_BLOCK.test(await this.app.vault.cachedRead(file))) {
+      // Someone's own note (or a folder) already has this name: leave it alone and put the catalog next to it.
+      const np = await this.ui.uniquePath(path.replace(/\.md$/i, "") + " (SmartLib)", "md");
+      file = await this.app.vault.create(np, LIBRARY_NOTE);
+      await this.updateSettings({ libraryNote: np });
+      new Notice(this.t.libraryMoved(np), 10000);
     }
     let leaf = null;
     if (fromEl && !newTab) {

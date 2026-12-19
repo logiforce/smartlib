@@ -82,8 +82,10 @@ const ru = {
   noCoverShort: "без обложки",
 
   /* каталог */
-  eyebrow: "📚 Личная коллекция",
+  eyebrow: "📚 SmartLib",
   heroTitle: "Моя библиотека",
+  titleEdit: "Нажмите, чтобы переименовать библиотеку",
+  libraryMoved: (p) => `SmartLib: заметка с таким именем уже есть, её не трогаем. Каталог создан в «${p}».`,
   onShelf: (n) => `${n} ${ruPlural(n, "книга", "книги", "книг")} на полке`,
   readingNow: (n) => `${n} читаю сейчас`,
   readCount: (n) => `${n} прочитано`,
@@ -291,8 +293,10 @@ const en = {
   coverPicked: "Cover selected",
   noCoverShort: "no cover",
 
-  eyebrow: "📚 Personal collection",
+  eyebrow: "📚 SmartLib",
   heroTitle: "My library",
+  titleEdit: "Click to rename your library",
+  libraryMoved: (p) => `SmartLib: a note with this name already exists and was left untouched. The catalog was created in "${p}".`,
   onShelf: (n) => `${n} ${enPlural(n, "book", "books")} on the shelf`,
   readingNow: (n) => `${n} reading now`,
   readCount: (n) => `${n} finished`,

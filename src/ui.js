@@ -257,9 +257,18 @@ export function createUI(plugin) {
       cover: fm.cover,
     };
   }
+  /* A note counts as a book only if it carries book fields, so notes a person already kept in a folder
+     with the same name stay out of the catalog. */
+  const BOOK_KEYS = ["status", "cover", "rating", "genre", "category", "тематика"];
+  function isBookNote(file) {
+    const fm = (app.metadataCache.getFileCache(file) || {}).frontmatter;
+    if (!fm) return false;
+    if (BOOK_KEYS.some((k) => fm[k] != null)) return true;
+    return toArr(fm.cssclasses != null ? fm.cssclasses : fm.cssclass).map(str).includes("smartlib-book");
+  }
   function getBooks() {
     const pre = booksFolder() + "/";
-    return app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(pre)).map(bookFromFile);
+    return app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(pre) && isBookNote(f)).map(bookFromFile);
   }
   function coverSrc(cover, sourcePath) {
     let s = str(toArr(cover)[0]);
@@ -796,6 +805,40 @@ export function createUI(plugin) {
   }
   const animOn = () => cfg().animations !== false;
 
+  const TITLE_MAX = 24;
+  const libraryTitle = () => str(cfg().libraryTitle).trim() || L().heroTitle;
+  /* The big library name: click it to type your own (an empty name brings back the default). */
+  function heroTitle(parent) {
+    const el = h("div", "sl-hero-title sl-hero-title-edit", parent, libraryTitle());
+    el.title = L().titleEdit;
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const inp = h("input", "sl-hero-title-input");
+      inp.type = "text"; inp.maxLength = TITLE_MAX; inp.spellcheck = false;
+      inp.value = libraryTitle(); inp.placeholder = L().heroTitle;
+      el.replaceWith(inp);
+      inp.focus(); inp.select();
+      let done = false;
+      const commit = async (cancel) => {
+        if (done) return;
+        done = true;
+        const before = str(cfg().libraryTitle).trim();
+        let v = cancel ? before : inp.value.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
+        if (v === L().heroTitle) v = "";
+        el.setText(v || L().heroTitle);
+        if (inp.isConnected) inp.replaceWith(el);
+        if (v !== before) await plugin.updateSettings({ libraryTitle: v });
+      };
+      inp.onkeydown = (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") { ev.preventDefault(); commit(false); }
+        if (ev.key === "Escape") { ev.preventDefault(); commit(true); }
+      };
+      inp.onblur = () => commit(false);
+    };
+    return el;
+  }
+
   function renderLibrary(container, prevRoot, sourcePath) {
     if (prevRoot && !prevRoot.isConnected) return prevRoot;
     const books = getBooks();
@@ -843,7 +886,7 @@ export function createUI(plugin) {
     for (let i = 0; i < 3; i++) h("span", `sl-blob b${i}`, deco);
     const ht = h("div", "sl-hero-text", hero);
     h("div", "sl-eyebrow", ht, L().eyebrow);
-    h("div", "sl-hero-title", ht, L().heroTitle);
+    heroTitle(ht);
     const subParts = [L().onShelf(books.length)];
     if (reading.length) subParts.push(L().readingNow(reading.length));
     if (read.length) subParts.push(L().readCount(read.length));
@@ -918,7 +961,7 @@ export function createUI(plugin) {
       goalEl.onclick = (e) => {
         e.stopPropagation();
         const inp = h("input", "sl-goal-input");
-        inp.type = "number"; inp.min = "1"; inp.value = String(goal);
+        inp.type = "number"; inp.min = "1"; inp.max = "999"; inp.value = String(goal);
         goalEl.replaceWith(inp);
         inp.focus(); inp.select();
         let saved = false;
@@ -926,8 +969,11 @@ export function createUI(plugin) {
           if (saved) return;
           saved = true;
           const v = parseInt(inp.value);
-          if (v > 0 && v !== goal) await plugin.updateSettings({ goal: v });
-          else rerender();
+          const next = v > 0 ? Math.min(v, 999) : goal;
+          // put the label back right away: a re-render may be skipped when nothing changed
+          goalEl.setText(L().goal(next));
+          if (inp.isConnected) inp.replaceWith(goalEl);
+          if (next !== goal) await plugin.updateSettings({ goal: next });
         };
         inp.onkeydown = (ev) => {
           if (ev.key === "Enter") commit();
@@ -1564,6 +1610,20 @@ export function createUI(plugin) {
     const a = alias ? String(alias).replace(/[|[\]]/g, "") : "";
     return a ? `[[${p}|${a}]]` : `[[${p}]]`;
   }
+  const mocWritten = new Set(); // paths we created this session (the metadata cache may lag behind)
+  const isOwnMoc = (f) => f instanceof TFile && (mocWritten.has(f.path) || ((app.metadataCache.getFileCache(f) || {}).frontmatter || {}).generated === MOC_MARKER);
+  const ownMocText = (text) => /^generated:\s*["']?library-moc["']?\s*$/m.test((String(text).match(/^---\r?\n([\s\S]*?)\r?\n---/) || [])[1] || "");
+  /* Where a MOC note may go: a free path or one of our own notes. A person's note with the same name is
+     never overwritten: ours gets a "(SmartLib)" suffix instead. */
+  function mocTarget(p) {
+    const free = (q) => { const f = app.vault.getAbstractFileByPath(q); return !f || isOwnMoc(f); };
+    if (free(p)) return p;
+    const base = p.replace(/\.md$/, "");
+    for (let i = 1; ; i++) {
+      const q = `${base} (SmartLib${i > 1 ? " " + i : ""}).md`;
+      if (free(q)) return q;
+    }
+  }
   function buildMoc(books) {
     const t = L(), lc = t.code;
     const groups = new Map();
@@ -1575,10 +1635,10 @@ export function createUI(plugin) {
     const names = [...groups.keys()].sort((a, b) =>
       (a === t.noCategory) - (b === t.noCategory) || groups.get(b).length - groups.get(a).length || a.localeCompare(b, lc));
     const head = `---\ngenerated: ${MOC_MARKER}\ntags:\n  - moc\n---\n${t.mocNote}\n\n`;
-    const hubPath = `${mocFolder()}/${safeName(t.mocHub)}.md`;
-    const themePath = (g) => `${mocFolder()}/${safeName(t.mocPrefix + g)}.md`;
+    const hubPath = mocTarget(`${mocFolder()}/${safeName(t.mocHub)}.md`);
+    const themePath = (g) => mocTarget(`${mocFolder()}/${safeName(t.mocPrefix + g)}.md`);
     const files = new Map();
-    files.set(hubPath, head + `${t.mocCatalog}: ${mocLink(libraryPath(), t.mocMyLibrary)}\n\n## ${t.mocCategories}\n\n` +
+    files.set(hubPath, head + `${t.mocCatalog}: ${mocLink(libraryPath(), "📚 " + libraryTitle())}\n\n## ${t.mocCategories}\n\n` +
       names.map((g) => {
         const l = groups.get(g);
         const r = l.filter((b) => b.status === ST.READ).length;
@@ -1596,8 +1656,10 @@ export function createUI(plugin) {
     await ensureFolder(mocFolder());
     for (const [p, text] of files) {
       const f = app.vault.getAbstractFileByPath(p);
-      if (!f) await app.vault.create(p, text);
-      else if (f instanceof TFile && (await app.vault.read(f)) !== text) await app.vault.process(f, () => text);
+      if (!f) { await app.vault.create(p, text); mocWritten.add(p); continue; }
+      if (!(f instanceof TFile)) continue;
+      const old = await app.vault.read(f);
+      if (old !== text && ownMocText(old)) await app.vault.process(f, () => text);
     }
     // a category disappeared — remove its note (only notes we generated)
     const folder = app.vault.getAbstractFileByPath(mocFolder());
@@ -1611,7 +1673,7 @@ export function createUI(plugin) {
 
   return {
     renderLibrary, renderBook, renderLinks, openForm, syncMoc, isMocPath, inBooks,
-    getBooks, applyTemplateToEmpty, ensureFolder, confirmDialog, toast, resolveFile,
+    getBooks, applyTemplateToEmpty, ensureFolder, uniquePath, confirmDialog, toast, resolveFile,
     hue, libraryPath,
   };
 }
